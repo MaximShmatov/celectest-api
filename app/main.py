@@ -1,5 +1,5 @@
 import logging
-
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.v1.router import api_router
@@ -10,14 +10,6 @@ from app.services.scheduler import create_scheduler
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Selectel Vacancies API")
-app.include_router(api_router)
-
-setup_logging()
-
-_scheduler = None
-
-
 async def _run_parse_job() -> None:
     try:
         async with async_session_maker() as session:
@@ -25,18 +17,22 @@ async def _run_parse_job() -> None:
     except Exception as exc:
         logger.exception("Ошибка фонового парсинга: %s", exc)
 
-
-@app.on_event("startup")
-async def on_startup() -> None:
-    logger.info("Запуск приложения")
+@asynccontextmanager
+async def app_lifespan(application: FastAPI):
     await _run_parse_job()
-    global _scheduler
-    _scheduler = create_scheduler(_run_parse_job)
-    _scheduler.start()
 
+    scheduler = create_scheduler(_run_parse_job)
+    scheduler.start()
 
-@app.on_event("shutdown")
-async def on_shutdown() -> None:
-    logger.info("Остановка приложения")
-    if _scheduler:
-        _scheduler.shutdown(wait=False)
+    application.state.scheduler = scheduler
+    yield
+    scheduler = getattr(application.state, "scheduler", None)
+    if scheduler:
+        scheduler.shutdown(wait=False)
+
+setup_logging()
+app = FastAPI(
+    title="Selectel Vacancies API",
+    lifespan=app_lifespan
+)
+app.include_router(api_router)

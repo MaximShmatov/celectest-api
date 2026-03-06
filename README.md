@@ -1,3 +1,5 @@
+## 📄 Отчёт по отладке
+Подробный отчёт о найденных и исправленных проблемах доступен в [DEBUG_REPORT.md](DEBUG_REPORT.md).
 # Selectel Vacancies API
 
 FastAPI-приложение для парсинга публичных вакансий Selectel, хранения в PostgreSQL и предоставления CRUD API.

@@ -1,4 +1,5 @@
 import asyncio
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -14,9 +15,11 @@ fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
 
+def is_running_in_container():
+    return os.path.exists('/.dockerenv')
 
 def run_migrations_offline() -> None:
-    url = settings.database_url
+    url = settings.database_url if is_running_in_container() else settings.localhost_database_url
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -42,7 +45,8 @@ def do_run_migrations(connection) -> None:
 
 async def run_migrations_online() -> None:
     configuration = config.get_section(config.config_ini_section)
-    configuration["sqlalchemy.url"] = settings.database_url
+    url = settings.database_url if is_running_in_container() else settings.localhost_database_url
+    configuration["sqlalchemy.url"] = url
 
     connectable = async_engine_from_config(
         configuration,
